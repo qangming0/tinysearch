@@ -1,4 +1,4 @@
-"""Test cho Buổi 1. Đừng sửa file này - hãy sửa code cho tới khi test xanh."""
+"""Test cho Tuần 1 - Bài 6. Đừng sửa file này - hãy sửa code cho tới khi test xanh."""
 import json
 from pathlib import Path
 

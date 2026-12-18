@@ -13,6 +13,11 @@ Search engine & RAG **đa phương thức** (văn bản + hình ảnh) tự xây
 - [ ] Tìm ảnh bằng chữ (CLIP)
 - [ ] RAG + agent
 
+## Học bằng giao diện
+```bash
+python lab/server.py   # http://127.0.0.1:8765
+```
+
 ## Chạy thử
 ```bash
 pip install -r requirements.txt

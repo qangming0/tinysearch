@@ -1,0 +1,375 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TinySearch Lab</title>
+<meta name="description" content="Phòng luyện code Python trên trình duyệt: chọn module, đọc bài học, gõ thử trong REPL và viết lời giải trong trình soạn thảo, rồi chấm bài tự động bằng Python thật. Giao diện ba cột với thanh module màu hồng, dải tiêu đề xanh ngọc và khung code. Giống một sân tập lập trình kiểu LeetCode hay Codecademy cho người tự học.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&family=Schibsted+Grotesk:wght@400;600;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/codemirror@5.65.16/lib/codemirror.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#04140d);--ink:light-dark(#0b0b0b,#e6f4ec);--mut:light-dark(#5b5f5c,#9fb8aa);--em:#00a86b;--emd:light-dark(#007a4e,#3ad69a);--pk:light-dark(#ffd6e0,#3a1d28);--pkink:light-dark(#2a0f18,#ffd6e0);--panel:light-dark(#f6f7f6,#0a2219);--line:light-dark(#dfe3e0,#1d3a2d);--bad:light-dark(#c8243c,#ff6b7d);--l1:#00a86b;--l2:#e0a400;--l3:#ff7a00;--l4:#e5484d}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Schibsted Grotesk",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-weight:800;line-height:1.1;margin:0}
+button{font:inherit;cursor:pointer;border:0;border-radius:10px;min-height:44px;padding:0 16px;background:var(--ink);color:var(--bg);font-weight:600}
+button:disabled{opacity:.45;cursor:default}button.ghost{background:transparent;color:var(--ink);box-shadow:inset 0 0 0 1.5px var(--line)}
+:focus-visible{outline:3px solid var(--em);outline-offset:2px}
+code,pre,.mono{font-family:"JetBrains Mono",ui-monospace,monospace}
+pre,.scroll{overflow-x:auto}code{overflow-wrap:anywhere}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+#top{background:var(--em);color:#04140d;display:flex;flex-wrap:wrap;align-items:center;gap:12px 20px;padding:14px clamp(16px,3vw,28px)}
+#top h1{font-size:28px;letter-spacing:-.01em}
+#top .sub{font-size:14px;opacity:.85}
+#top .grow{flex:1}
+#overall{display:flex;align-items:center;gap:10px;font-weight:600;font-size:15px}
+#overall .bar{width:160px;height:10px;background:rgba(4,20,13,.18);border-radius:6px;overflow:hidden}
+#overall .bar i{display:block;height:100%;background:#04140d;width:0}
+#pystat{font-size:13px;font-weight:600;background:rgba(4,20,13,.12);padding:6px 12px;border-radius:20px;white-space:nowrap}
+#pystat.ok{background:#04140d;color:#7dffc4}
+#sync{font-size:13px;opacity:.8}
+</style>
+<header id="top">
+  <div><h1>TinySearch Lab</h1><div class="sub">Giai đoạn 0 · Python nền tảng</div></div>
+  <div class="grow"></div>
+  <div id="overall"><span id="ovtxt">0 / 0 bài</span><span class="bar"><i id="ovbar"></i></span></div>
+  <span id="pystat">Đang kết nối…</span>
+  <span id="sync"></span>
+</header>
+
+<style>
+#app{display:grid;grid-template-columns:240px minmax(0,1fr);min-height:calc(100vh - 72px)}
+#side{background:var(--pk);color:var(--pkink);padding:18px 12px;display:flex;flex-direction:column;gap:4px}
+#side .lbl{font-size:13px;font-weight:600;opacity:.7;padding:8px 10px 4px}
+.mod{display:block;width:100%;text-align:start;background:transparent;color:inherit;border-radius:10px;padding:10px;min-height:44px;font-weight:600}
+.mod:hover{background:rgba(0,0,0,.06)}.mod.on{background:var(--bg);color:var(--ink)}
+.mod .n{font-family:"JetBrains Mono",monospace;font-size:13px;opacity:.7;margin-inline-end:6px}
+.mod .pb{display:block;height:5px;border-radius:3px;background:rgba(0,0,0,.12);margin-top:7px;overflow:hidden}
+.mod .pb i{display:block;height:100%;background:var(--em)}
+.mod.lock{opacity:.5;cursor:default;font-weight:400}.mod.lock:hover{background:transparent}
+@media(max-width:860px){#app{grid-template-columns:minmax(0,1fr)}#side{flex-direction:row;overflow-x:auto;padding:10px;gap:6px}#side .lbl,.mod.lock{display:none}.mod{flex:none;width:auto;white-space:nowrap}}
+</style>
+<div id="app">
+<nav id="side" aria-label="Module"><div class="lbl">Module</div><div id="modlist"></div></nav>
+
+<style>
+main{padding:clamp(16px,3vw,28px);display:flex;flex-direction:column;gap:18px}
+#mhead{display:flex;flex-wrap:wrap;align-items:end;gap:12px 24px}
+#mhead h2{font-size:clamp(30px,4vw,44px)}
+#mhead .k{font-family:"JetBrains Mono",monospace;font-size:14px;color:var(--mut)}
+#tabs{display:flex;gap:6px;margin-inline-start:auto}
+#tabs button{background:transparent;color:var(--ink);box-shadow:inset 0 0 0 1.5px var(--line)}
+#tabs button.on{background:var(--ink);color:var(--bg);box-shadow:none}
+</style>
+<main>
+  <div id="mhead"><div><div class="k" id="mnum">Module 00</div><h2 id="mtitle">Làm quen</h2></div>
+    <div id="tabs" role="tablist"><button id="tab-learn" role="tab">Bài học</button><button id="tab-code" role="tab" class="on">Bài tập</button></div></div>
+
+<style>
+#learn{display:none;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:24px;align-items:start}
+#learn.on{display:grid}
+#readme{font-size:16px;max-width:76ch}
+#readme h1{font-size:30px;margin:0 0 12px}#readme h2{font-size:23px;margin:30px 0 10px}#readme h3{font-size:18px;margin:22px 0 8px}
+#readme pre{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px 14px;font-size:13.5px;line-height:1.5}
+#readme :not(pre)>code{background:var(--panel);border:1px solid var(--line);border-radius:5px;padding:1px 5px;font-size:.88em}
+#readme table{border-collapse:collapse;font-size:14.5px;width:100%}#readme th,#readme td{border-bottom:1px solid var(--line);padding:7px 10px;text-align:start;vertical-align:top}
+#readme th{background:var(--panel)}#readme blockquote{margin:0;padding:4px 14px;border-inline-start:4px solid var(--em);background:var(--panel)}
+#readme a{color:var(--emd)}
+.sticky{position:sticky;top:12px}
+@media(max-width:1100px){#learn{grid-template-columns:minmax(0,1fr)}.sticky{position:static}}
+</style>
+<section id="learn" role="tabpanel"><article id="readme"></article><div class="sticky" id="replslotA"></div></section>
+
+<style>
+#code{display:none;flex-direction:column;gap:16px}#code.on{display:flex}
+#strip{display:flex;flex-wrap:wrap;gap:10px 22px}
+.lv{display:flex;flex-direction:column;gap:6px}
+.lv .t{font-size:13px;font-weight:600;color:var(--mut);display:flex;align-items:center;gap:6px}
+.lv .t::before{content:"";width:10px;height:10px;border-radius:50%;background:var(--c)}
+.lv .row{display:flex;flex-wrap:wrap;gap:5px}
+.chip{min-height:36px;min-width:36px;padding:0;border-radius:8px;background:var(--panel);color:var(--ink);box-shadow:inset 0 0 0 1.5px var(--line);font:600 13px "JetBrains Mono",monospace}
+.chip.pass{background:var(--em);color:#04140d;box-shadow:none}
+.chip.fail{box-shadow:inset 0 0 0 2px var(--bad);color:var(--bad)}
+.chip.on{outline:3px solid var(--ink);outline-offset:1px}
+#work{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:20px;align-items:start}
+@media(max-width:1100px){#work{grid-template-columns:minmax(0,1fr)}}
+#excard{display:flex;flex-direction:column;gap:12px}
+#exhead{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+#exhead h3{font-size:24px}
+.badge{font-size:12.5px;font-weight:600;padding:4px 10px;border-radius:20px;background:var(--c);color:#04140d}
+#exfn{font-family:"JetBrains Mono",monospace;font-size:14px;color:var(--mut)}
+#exdoc{margin:0;white-space:pre-wrap;font-size:14px;background:var(--pk);color:var(--pkink);border-radius:12px;padding:12px 14px}
+.CodeMirror{height:auto;min-height:260px;border-radius:12px;border:1.5px solid var(--line);font:14.5px/1.6 "JetBrains Mono",monospace;background:var(--panel);color:var(--ink)}
+.CodeMirror-scroll{min-height:260px;max-height:62vh}
+.CodeMirror-gutters{background:var(--panel);border-right:1px solid var(--line)}.CodeMirror-linenumber{color:var(--mut)}
+.CodeMirror-cursor{border-left:2px solid var(--ink)}.CodeMirror-selected{background:light-dark(#cdeedd,#1b4733)!important}
+.cm-s-default .cm-keyword{color:light-dark(#a3135f,#ff8fc0);font-weight:600}.cm-s-default .cm-def{color:light-dark(#006b45,#5ef2b0)}
+.cm-s-default .cm-string{color:light-dark(#8a5a00,#ffd27a)}.cm-s-default .cm-comment{color:var(--mut);font-style:italic}
+.cm-s-default .cm-number{color:light-dark(#0b57d0,#8ab4ff)}.cm-s-default .cm-builtin{color:light-dark(#6b3fa0,#c9a7ff)}
+.cm-s-default .cm-variable,.cm-s-default .cm-variable-2,.cm-s-default .cm-property,.cm-s-default .cm-operator{color:var(--ink)}
+div.CodeMirror span.CodeMirror-matchingbracket{color:var(--em);font-weight:800}
+#acts{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+#run{background:var(--em);color:#04140d}
+#acts .sp{flex:1}
+#acts small{color:var(--mut);font-size:13px}
+#hint{display:none;background:var(--panel);border-inline-start:4px solid var(--l2);border-radius:10px;padding:12px 14px;font-size:15px;white-space:pre-wrap}
+#hint.on{display:block}
+#side2{display:flex;flex-direction:column;gap:16px}
+#results{display:flex;flex-direction:column;gap:8px}
+.res{border-radius:12px;padding:12px 14px;background:var(--panel);border:1.5px solid var(--line)}
+.res b{display:block;margin-bottom:4px}
+.res.pass{border-color:var(--em)}.res.pass b{color:var(--emd)}
+.res.fail,.res.error{border-color:var(--bad)}.res.fail b,.res.error b{color:var(--bad)}
+.res pre{margin:6px 0 0;font-size:13px;white-space:pre-wrap}
+.empty{color:var(--mut);font-size:15px}
+</style>
+<section id="code" class="on" role="tabpanel">
+  <div id="strip"></div>
+  <div id="work">
+    <div id="excard">
+      <div id="exhead"><h3 id="extitle">Bài 1</h3><span class="badge" id="exlv">Cấp 1</span><span id="exfn"></span></div>
+      <pre id="exdoc"></pre>
+      <textarea id="editor" aria-label="Trình soạn thảo code"></textarea>
+      <div id="acts">
+        <button id="run" title="Ctrl+Enter">Chấm bài</button>
+                <button id="prev" class="ghost" aria-label="Bài trước">←</button><button id="next" class="ghost" aria-label="Bài sau">→</button>
+        <span class="sp"></span>
+        <button id="reset" class="ghost">Khôi phục đề</button>
+      </div>
+      <div id="hint" role="status"></div>
+    </div>
+    <div id="side2">
+      <div><h3 style="font-size:19px;margin-bottom:8px">Kết quả</h3><div id="results"><p class="empty">Viết code rồi bấm <b>Chấm bài</b> (hoặc Ctrl+Enter).</p></div></div>
+      <div id="replslotB"></div>
+    </div>
+  </div>
+</section>
+
+<style>
+#repl{display:flex;flex-direction:column;gap:8px}
+#repl h3{font-size:19px;display:flex;align-items:center;gap:10px}
+#repl h3 small{font:400 13px "Schibsted Grotesk",system-ui,sans-serif;color:var(--mut)}
+#rlog{background:#04140d;color:#d6f5e5;border:1.5px solid var(--line);border-radius:12px;padding:12px 14px;font:13.5px/1.55 "JetBrains Mono",monospace;min-height:150px;max-height:340px;overflow:auto;white-space:pre-wrap;margin:0}
+#rlog .in{color:#7dffc4}#rlog .er{color:#ff8b99}
+#rin{width:100%;min-height:48px;resize:vertical;font:15px/1.5 "JetBrains Mono",monospace;background:var(--panel);color:var(--ink);border:1.5px solid var(--line);border-radius:10px;padding:10px 12px}
+#repl .r{display:flex;gap:8px;flex-wrap:wrap}
+</style>
+<div id="repl">
+  <h3>REPL <small>Enter chạy · Shift+Enter xuống dòng · ↑↓ lịch sử · gọi được các hàm bạn đã viết</small></h3>
+  <pre id="rlog" aria-live="polite"><span class="in"># Gõ thử ví dụ trong bài học ở đây — tự gõ, đừng copy!</span>
+</pre>
+  <textarea id="rin" spellcheck="false" placeholder=">>> 17 // 5, 17 % 5" aria-label="Lệnh Python"></textarea>
+  <div class="r"><button id="rrun">Chạy</button><button id="rclear" class="ghost">Xoá màn hình</button><button id="rreset" class="ghost">Khởi động lại</button></div>
+</div>
+
+<style>
+#sync-panel{display:flex;flex-wrap:wrap;gap:8px;align-items:center;border-top:1.5px solid var(--line);padding-top:16px}
+#sync-panel p{margin:0;flex-basis:100%;color:var(--mut);font-size:14px}
+#msg{font-size:14px;color:var(--emd)}
+</style>
+<div id="sync-panel">
+  <p>Code tự lưu thẳng vào <code id="fpath">nen_tang/…/bai_tap.py</code> trong repo. Chấm bằng pytest trên máy bạn. <span id="gitinfo"></span></p>
+  <button id="runall" class="ghost">Chấm cả module</button>
+  <input id="cmsg" aria-label="Nội dung commit" placeholder="Nội dung commit, vd: M01: xong cấp 1" style="flex:1 1 260px;min-height:44px;font:16px inherit;padding:0 12px;border-radius:10px;border:1.5px solid var(--line);background:var(--panel);color:var(--ink)">
+  <button id="commit" class="ghost">Commit</button>
+  <span id="msg" role="status"></span>
+</div>
+</main>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/marked@4.3.0/marked.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/dompurify@3.5.0/dist/purify.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/codemirror@5.65.16/lib/codemirror.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/codemirror@5.65.16/mode/python/python.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/codemirror@5.65.16/addon/edit/matchbrackets.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/codemirror@5.65.16/addon/edit/closebrackets.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/contrib/auto-render.min.js"></script>
+<script>
+{
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const LV = {1:["Cấp 1 · Làm quen lệnh","var(--l1)"],2:["Cấp 2 · Biến thể","var(--l2)"],3:["Cấp 3 · Kết hợp","var(--l3)"],4:["Cấp 4 · Ứng dụng AI","var(--l4)"]};
+const SKEY = "tslab-local-v1";
+
+let D = null, P = {}, cur = {m: "m00", e: 0, tab: "code"};
+let ed = null, dirty = false, saveT = null, saving = Promise.resolve();
+const hist = []; let hpos = 0;
+
+const key = (m, fn) => m + "__" + fn;
+const mod = () => D.modules.find(x => x.id === cur.m);
+const ex = () => mod().ex[cur.e];
+
+async function api(path, body) {
+  const r = await fetch(path, body ? {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)} : {});
+  const j = await r.json().catch(() => ({error: "Phản hồi lạ từ server"}));
+  if (!r.ok) throw new Error(j.error || r.statusText);
+  return j;
+}
+function setStat(t, ok) { $("pystat").textContent = t; $("pystat").classList.toggle("ok", !!ok); }
+function loadLocal() { try { const v = JSON.parse(localStorage.getItem(SKEY) || "null"); if (v) cur = Object.assign(cur, v); } catch (e) {} }
+function saveLocal() { try { localStorage.setItem(SKEY, JSON.stringify(cur)); } catch (e) {} }
+
+/* ---------- render ---------- */
+function stats(m) { const n = m.ex.filter(e => P[key(m.id, e.fn)]).length; return [n, m.ex.length]; }
+function renderSide() {
+  const a = D.modules.map(m => { const [n, t] = stats(m);
+    return `<button class="mod${m.id === cur.m ? " on" : ""}" data-m="${esc(m.id)}"><span class="n">${esc(m.num)}</span>${esc(m.title)}<span class="pb"><i style="width:${t ? 100 * n / t : 0}%"></i></span></button>`; }).join("");
+  const b = D.locked.map(l => `<div class="mod lock"><span class="n">${esc(l.num)}</span>${esc(l.title)} · sắp có</div>`).join("");
+  $("modlist").innerHTML = a + b;
+  let n = 0, t = 0; D.modules.forEach(m => { const s = stats(m); n += s[0]; t += s[1]; });
+  $("ovtxt").textContent = `${n} / ${t} bài`; $("ovbar").style.width = (t ? 100 * n / t : 0) + "%";
+}
+function renderHead() {
+  const m = mod(); $("mnum").textContent = "Module " + m.num; $("mtitle").textContent = m.title;
+  const [n, t] = stats(m); $("tab-code").textContent = `Bài tập ${n}/${t}`;
+  $("tab-learn").classList.toggle("on", cur.tab === "learn"); $("tab-code").classList.toggle("on", cur.tab === "code");
+  $("learn").classList.toggle("on", cur.tab === "learn"); $("code").classList.toggle("on", cur.tab === "code");
+  $("fpath").textContent = m.path;
+  $(cur.tab === "learn" ? "replslotA" : "replslotB").appendChild($("repl"));
+}
+let readmeFor = null;
+function renderReadme() {
+  const m = mod(); if (readmeFor === m.id) return; readmeFor = m.id;
+  const el = $("readme");
+  el.innerHTML = window.marked && window.DOMPurify ? DOMPurify.sanitize(marked.parse(m.readme)) : `<pre>${esc(m.readme)}</pre>`;
+  el.querySelectorAll("table").forEach(t => { const w = document.createElement("div"); w.className = "scroll"; t.replaceWith(w); w.appendChild(t); });
+  el.querySelectorAll("a[href^='http']").forEach(a => { a.target = "_blank"; a.rel = "noopener"; });
+  if (window.renderMathInElement) try { renderMathInElement(el, {delimiters: [{left: "$", right: "$", display: false}], throwOnError: false}); } catch (e) {}
+}
+function renderStrip() {
+  const m = mod(), by = {};
+  m.ex.forEach((e, i) => (by[e.lvl] = by[e.lvl] || []).push([e, i]));
+  $("strip").innerHTML = Object.keys(by).map(l => `<div class="lv" style="--c:${LV[l][1]}"><div class="t">${LV[l][0]}</div><div class="row">${
+    by[l].map(([e, i]) => { const k = key(m.id, e.fn), st = P[k] ? " pass" : (P[k] === false ? " fail" : "");
+      return `<button class="chip${st}${i === cur.e ? " on" : ""}" data-e="${i}" title="${esc(e.fn)}">${e.n}</button>`; }).join("")}</div></div>`).join("");
+}
+function renderEx() {
+  const m = mod(), e = ex();
+  $("extitle").textContent = "Bài " + e.n; $("exfn").textContent = e.fn + "()";
+  $("exlv").textContent = LV[e.lvl][0]; $("exlv").style.setProperty("--c", LV[e.lvl][1]);
+  $("exdoc").textContent = e.doc;
+  ed.setValue(e.code); ed.clearHistory(); dirty = false;
+  $("prev").disabled = cur.e === 0; $("next").disabled = cur.e === m.ex.length - 1;
+  $("reset").disabled = !e.orig;
+  $("results").innerHTML = `<p class="empty">Viết code rồi bấm <b>Chấm bài</b> (hoặc Ctrl+Enter). Code tự lưu vào file.</p>`;
+}
+function render() { renderSide(); renderHead(); renderStrip(); if (cur.tab === "learn") renderReadme(); renderEx(); saveLocal(); }
+
+function showResults(rs) {
+  $("results").innerHTML = rs.map(r => {
+    const e = mod().ex.find(x => x.fn === r.fn);
+    const head = {pass: "✓ Đúng", fail: "✗ Sai", error: "⚠ Lỗi", todo: "… Chưa làm", timeout: "⏱ Quá thời gian"}[r.status] || r.status;
+    return `<div class="res ${esc(r.status)}"><b>Bài ${e ? e.n : ""} · ${head}</b>${r.msg ? `<pre>${esc(r.msg)}</pre>` : ""}${r.out ? `<pre>print ra:\n${esc(r.out)}</pre>` : ""}</div>`;
+  }).join("");
+}
+
+/* ---------- lưu & chấm ---------- */
+function flush() {
+  if (!dirty) return saving;
+  const m = mod(), e = ex(), code = ed.getValue(); dirty = false; clearTimeout(saveT);
+  e.code = code;
+  saving = saving.then(() => api("/api/save", {m: m.id, fn: e.fn, code})).then(() => setStat("Đã lưu vào file", true))
+    .catch(err => { setStat("Chưa lưu được", false); $("results").innerHTML = `<div class="res error"><b>⚠ Không lưu được</b><pre>${esc(err.message)}</pre></div>`; throw err; });
+  return saving;
+}
+function onEdit() { dirty = true; setStat("Đang sửa…", false); clearTimeout(saveT); saveT = setTimeout(() => flush().catch(() => {}), 700); }
+async function runTests(fns) {
+  $("run").disabled = $("runall").disabled = true; $("results").innerHTML = `<p class="empty">Đang chạy pytest…</p>`;
+  try {
+    await flush();
+    const r = await api("/api/test", {m: cur.m, fns}); P = r.progress;
+    const rs = r.results;
+    if (fns.length > 1) {
+      const ok = rs.filter(x => x.status === "pass").length;
+      $("msg").textContent = `Module: ${ok}/${rs.length} bài đúng`;
+      ok === rs.length ? $("results").innerHTML = `<div class="res pass"><b>✓ Cả ${ok} bài đều đúng — xong module! Nhớ commit.</b></div>` : showResults(rs.filter(x => x.status !== "pass"));
+    } else {
+      showResults(rs);
+      if (rs[0] && rs[0].status === "pass") { const m = mod(), nx = m.ex.findIndex((e, i) => i > cur.e && !P[key(m.id, e.fn)]);
+        if (nx >= 0) { $("results").insertAdjacentHTML("beforeend", `<p class="empty">Tiếp theo: <button class="ghost" id="gonext">Bài ${m.ex[nx].n} →</button></p>`); $("gonext").onclick = () => { cur.e = nx; render(); }; } }
+    }
+    renderSide(); renderHead(); renderStrip(); refreshGit();
+  } catch (err) { $("results").innerHTML = `<div class="res error"><b>⚠ Lỗi</b><pre>${esc(err.message)}</pre></div>`; }
+  finally { $("run").disabled = $("runall").disabled = false; }
+}
+async function runRepl(src, reset) {
+  const log = $("rlog");
+  if (src) log.insertAdjacentHTML("beforeend", `<span class="in">${esc(src.split("\n").map((l, i) => (i ? "... " : ">>> ") + l).join("\n"))}</span>\n`);
+  try { await flush(); const r = await api("/api/repl", {m: cur.m, src, reset: !!reset});
+    if (r.out) log.insertAdjacentHTML("beforeend", r.ok ? esc(r.out) : `<span class="er">${esc(r.out)}</span>`);
+  } catch (err) { log.insertAdjacentHTML("beforeend", `<span class="er">${esc(err.message)}</span>\n`); }
+  log.scrollTop = log.scrollHeight;
+}
+async function refreshGit() {
+  try { const g = await api("/api/git"); $("gitinfo").textContent = g.ok ? (g.changed.length ? `· ${g.changed.length} file chưa commit` : "· Đã commit hết") : "· (chưa có git)"; } catch (e) {}
+}
+async function reloadModule() {
+  if (dirty) return;
+  try { const fresh = await api("/api/module/" + cur.m); const i = D.modules.findIndex(m => m.id === cur.m);
+    const changed = fresh.ex.some((e, j) => !mod().ex[j] || mod().ex[j].code !== e.code);
+    D.modules[i] = fresh; if (cur.e >= fresh.ex.length) cur.e = 0;
+    if (changed) { renderStrip(); renderEx(); setStat("Đã nạp lại từ file", true); } } catch (e) {}
+}
+
+/* ---------- boot ---------- */
+function bind() {
+  $("modlist").onclick = async ev => { const b = ev.target.closest("[data-m]"); if (!b) return; await flush().catch(() => {}); cur.m = b.dataset.m; const m = mod(); const i = m.ex.findIndex(e => !P[key(m.id, e.fn)]); cur.e = i < 0 ? 0 : i; readmeFor = null; render(); };
+  $("strip").onclick = async ev => { const b = ev.target.closest("[data-e]"); if (!b) return; await flush().catch(() => {}); cur.e = +b.dataset.e; render(); };
+  $("tab-learn").onclick = () => { cur.tab = "learn"; render(); };
+  $("tab-code").onclick = () => { cur.tab = "code"; render(); };
+  $("prev").onclick = async () => { if (cur.e > 0) { await flush().catch(() => {}); cur.e--; render(); } };
+  $("next").onclick = async () => { if (cur.e < mod().ex.length - 1) { await flush().catch(() => {}); cur.e++; render(); } };
+  $("run").onclick = () => runTests([ex().fn]);
+  $("runall").onclick = () => runTests(mod().ex.map(e => e.fn));
+  $("reset").onclick = () => { const b = $("reset"); if (b.dataset.sure) { delete b.dataset.sure; b.textContent = "Khôi phục đề"; ed.setValue(ex().orig); onEdit(); } else { b.dataset.sure = 1; b.textContent = "Bấm lần nữa để xoá code"; setTimeout(() => { delete b.dataset.sure; b.textContent = "Khôi phục đề"; }, 3000); } };
+  $("commit").onclick = async () => { const b = $("commit"); b.disabled = true;
+    try { await flush(); const r = await api("/api/commit", {message: $("cmsg").value}); $("msg").textContent = r.ok ? "Đã commit. Chạy git push để đẩy lên GitHub." : r.msg.split("\n").slice(-2).join(" "); if (r.ok) $("cmsg").value = ""; refreshGit(); }
+    catch (e) { $("msg").textContent = e.message; } finally { b.disabled = false; } };
+  const rin = $("rin");
+  const submit = () => { const v = rin.value; if (!v.trim()) return; hist.push(v); hpos = hist.length; rin.value = ""; runRepl(v.replace(/\s+$/, "")); };
+  rin.addEventListener("keydown", ev => {
+    const v = rin.value, lastLine = v.split("\n").pop();
+    if (ev.key === "Enter" && (ev.ctrlKey || ev.metaKey)) { ev.preventDefault(); submit(); }
+    else if (ev.key === "Enter" && !ev.shiftKey && /:\s*$/.test(lastLine)) { ev.preventDefault(); rin.setRangeText("\n    ", rin.selectionStart, rin.selectionEnd, "end"); }
+    else if (ev.key === "Enter" && !ev.shiftKey && (!v.includes("\n") || lastLine.trim() === "")) { ev.preventDefault(); submit(); }
+    else if (ev.key === "ArrowUp" && !v.includes("\n") && hpos > 0) { ev.preventDefault(); rin.value = hist[--hpos]; }
+    else if (ev.key === "ArrowDown" && !v.includes("\n") && hpos < hist.length) { ev.preventDefault(); hpos++; rin.value = hist[hpos] || ""; }
+    else if (ev.key === "Tab") { ev.preventDefault(); rin.setRangeText("    ", rin.selectionStart, rin.selectionEnd, "end"); }
+  });
+  $("rrun").onclick = submit;
+  $("rclear").onclick = () => { $("rlog").textContent = ""; };
+  $("rreset").onclick = () => { $("rlog").textContent = ""; runRepl("", true); };
+  document.addEventListener("keydown", ev => { if ((ev.ctrlKey || ev.metaKey) && ev.key === "Enter" && cur.tab === "code" && document.activeElement !== rin) { ev.preventDefault(); runTests([ex().fn]); } });
+  window.addEventListener("focus", reloadModule);
+  window.addEventListener("beforeunload", () => { if (dirty) navigator.sendBeacon && navigator.sendBeacon("/api/save", new Blob([JSON.stringify({m: cur.m, fn: ex().fn, code: ed.getValue()})], {type: "application/json"})); });
+}
+async function boot() {
+  loadLocal();
+  if (!window.CodeMirror) { const ta = $("editor"); ta.style.cssText = "width:100%;min-height:300px;font:14.5px/1.6 'JetBrains Mono',monospace;background:var(--panel);color:var(--ink);border:1.5px solid var(--line);border-radius:12px;padding:12px"; ta.spellcheck = false;
+    let cb = null; ta.addEventListener("input", () => cb && cb(null, {origin: "+input"}));
+    ta.addEventListener("keydown", ev => { if (ev.key === "Tab") { ev.preventDefault(); ta.setRangeText("    ", ta.selectionStart, ta.selectionEnd, "end"); cb && cb(null, {origin: "+input"}); } });
+    ed = {getValue: () => ta.value, setValue: v => { ta.value = v; }, clearHistory() {}, on: (n, f) => { cb = f; }};
+  } else ed = CodeMirror.fromTextArea($("editor"), {mode: "python", lineNumbers: true, indentUnit: 4, tabSize: 4, matchBrackets: true, autoCloseBrackets: true, viewportMargin: Infinity,
+    extraKeys: {Tab: cm => cm.somethingSelected() ? cm.indentSelection("add") : cm.replaceSelection("    ", "end"), "Shift-Tab": cm => cm.indentSelection("subtract"), "Ctrl-Enter": () => runTests([ex().fn]), "Cmd-Enter": () => runTests([ex().fn])}});
+  ed.on("change", (cm, ch) => { if (ch.origin !== "setValue") onEdit(); });
+  try { D = await api("/api/modules"); P = D.progress || {}; }
+  catch (e) { setStat("Không kết nối được server", false); $("results").innerHTML = `<div class="res error"><b>⚠ Không kết nối được</b><pre>Hãy chạy: python lab/server.py\n${esc(e.message)}</pre></div>`; return; }
+  if (!D.modules.length) { setStat("Không thấy module nào", false); return; }
+  if (!D.modules.some(m => m.id === cur.m)) cur.m = D.modules[0].id;
+  cur.e = Math.min(cur.e, mod().ex.length - 1);
+  bind(); render(); refreshGit(); setStat("Sẵn sàng · pytest local", true);
+}
+boot();
+}
+</script>
+</body>
+</html>
